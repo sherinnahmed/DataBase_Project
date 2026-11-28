@@ -1,10 +1,6 @@
 USE [StudentAttendance];
 GO
 
-/* ---------------------------------------------------------------------
-   0. Quick row counts
-   Expected on a fresh seed: 50 / 5 / 100 / 400
-   --------------------------------------------------------------------- */
 SELECT
     (SELECT COUNT(*) FROM dbo.Students)    AS Students,
     (SELECT COUNT(*) FROM dbo.Courses)     AS Courses,
@@ -12,10 +8,7 @@ SELECT
     (SELECT COUNT(*) FROM dbo.Attendance)  AS Attendance;
 GO
 
-/* ---------------------------------------------------------------------
-   1. Search students by name or student code (FR-01)
-   Note for the API: escape %, _ and [ in the search text before LIKE.
-   --------------------------------------------------------------------- */
+
 DECLARE @Search nvarchar(120) = N'Ahmed';
 
 SELECT s.StudentID, s.StudentCode, s.FullName, s.Email, s.Department, s.[Level]
@@ -25,14 +18,7 @@ WHERE s.StudentCode LIKE N'%' + @Search + N'%'
 ORDER BY s.FullName, s.StudentCode;
 GO
 
-/* ---------------------------------------------------------------------
-   2. Course roster for a date (Attendance screen)
-   Shows ONLY actively enrolled students. Status is NULL when attendance
-   has not been recorded yet for that date.
-   Seed example: DEMO-DB on 2026-11-01 returns 20 students.
-   For a date with no attendance records, the same active students remain
-   in the roster and Status is NULL (not recorded yet).
-   --------------------------------------------------------------------- */
+
 DECLARE @CourseID int = (SELECT CourseID FROM dbo.Courses WHERE CourseCode = N'DEMO-DB');
 DECLARE @Date date = '2026-11-01';
 
@@ -53,11 +39,7 @@ WHERE e.CourseID = @CourseID
 ORDER BY s.FullName, s.StudentCode;
 GO
 
-/* ---------------------------------------------------------------------
-   3. Attendance history with filters (FR-06)
-   Set @CourseID / @From / @To to NULL to remove that filter.
-   Seed example: DEMO-S001 has 8 records (2 courses x 4 dates).
-   --------------------------------------------------------------------- */
+
 DECLARE @StudentID int  = (SELECT StudentID FROM dbo.Students WHERE StudentCode = N'DEMO-S001');
 DECLARE @CourseID  int  = NULL;          -- e.g. (SELECT CourseID FROM dbo.Courses WHERE CourseCode = N'DEMO-DB')
 DECLARE @From      date = NULL;          -- e.g. '2026-11-01'
@@ -78,17 +60,7 @@ WHERE a.StudentID = @StudentID
 ORDER BY a.AttendanceDate DESC, c.CourseCode;
 GO
 
-/* ---------------------------------------------------------------------
-   4. Student attendance summary per course (FR-07, TC-06)
-   Recommended overall attendance rate:
-     PresentOrLatePct = (Present + Late) / Total
-       Late is counted as attended because the student attended the session.
-   PresentPct = Present / Total (on-time attendance only).
-   AbsentPct  = Absent / Total.
-   Both attendance measures are kept visible so lateness is not hidden.
-   Filters: NULL = no filter. Seed example: DEMO-S001 / DEMO-DB has
-   4 sessions, all Present (100.00 %).
-   --------------------------------------------------------------------- */
+
 DECLARE @StudentID int  = NULL;          -- e.g. (SELECT StudentID FROM dbo.Students WHERE StudentCode = N'DEMO-S001')
 DECLARE @CourseID  int  = NULL;
 DECLARE @From      date = NULL;
@@ -121,12 +93,7 @@ GROUP BY s.StudentID, s.StudentCode, s.FullName, c.CourseID, c.CourseCode, c.Cou
 ORDER BY s.FullName, c.CourseCode;
 GO
 
-/* ---------------------------------------------------------------------
-   5. Course summary (FR-07)
-   Recommended overall attendance rate counts Present + Late:
-   every course has 80 records = 56 Present, 16 Absent, 8 Late
-   (70.00 % on-time, 80.00 % attended including late, 20.00 % absent).
-   --------------------------------------------------------------------- */
+
 DECLARE @From date = NULL;
 DECLARE @To   date = NULL;
 
@@ -153,10 +120,7 @@ GROUP BY c.CourseID, c.CourseCode, c.CourseName, c.InstructorName
 ORDER BY c.CourseCode;
 GO
 
-/* ---------------------------------------------------------------------
-   6. Daily summary for one course (FR-07)
-   One row per date: how many were Present / Absent / Late.
-   --------------------------------------------------------------------- */
+
 DECLARE @CourseID int = (SELECT CourseID FROM dbo.Courses WHERE CourseCode = N'DEMO-DB');
 
 SELECT
@@ -171,9 +135,7 @@ GROUP BY a.AttendanceDate
 ORDER BY a.AttendanceDate;
 GO
 
-/* ---------------------------------------------------------------------
-   7. Students with the most absences / lates (FR-07)
-   --------------------------------------------------------------------- */
+
 DECLARE @Top int = 10;
 
 SELECT TOP (@Top)
@@ -189,17 +151,7 @@ GROUP BY s.StudentID, s.StudentCode, s.FullName
 ORDER BY AbsentCount DESC, LateCount DESC, s.FullName;
 GO
 
-/* ---------------------------------------------------------------------
-   8. Save attendance - update on duplicate (FR-05, TC-04, TC-05)
-   Reference logic for the attendance API (T6). The decision is locked:
-   if a record already exists for the same student + course + date, UPDATE
-   it and return a message; do not insert a second row.
-   This block is a DEMO: it ends with ROLLBACK, so nothing is saved.
-   In the API, replace ROLLBACK with COMMIT (and use the real parameters).
-   Status is case-sensitive: only 'Present', 'Absent' or 'Late' are valid.
-   Seed example: DEMO-S001 / DEMO-DB / 2026-11-01 is 'Present', so saving
-   'Absent' returns: "Attendance already existed - updated from Present to Absent."
-   --------------------------------------------------------------------- */
+
 DECLARE @StudentID int     = (SELECT StudentID FROM dbo.Students WHERE StudentCode = N'DEMO-S001');
 DECLARE @CourseID  int     = (SELECT CourseID  FROM dbo.Courses  WHERE CourseCode  = N'DEMO-DB');
 DECLARE @Date      date    = '2026-11-01';
